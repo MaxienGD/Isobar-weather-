@@ -1,0 +1,6 @@
+{
+  "name": "Isobar Weather Observatory",
+  "description": "Precision live weather forecast, interactive hourly telemetry, 7-day range outlook, wind compass, and air quality monitoring.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
