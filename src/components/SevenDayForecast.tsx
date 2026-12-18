@@ -68,15 +68,20 @@ export const SevenDayForecast: React.FC<SevenDayForecastProps> = ({
           const uvInfo = describeUvIndex(day.uvIndexMax);
 
           return (
-            <div key={day.date}>
+            <motion.div
+              key={day.date}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, delay: idx * 0.035, ease: [0.16, 1, 0.3, 1] }}
+            >
               <button
                 type="button"
                 onClick={() => setExpandedDate(isExpanded ? null : day.date)}
                 aria-expanded={isExpanded}
-                className="w-full px-4 sm:px-5 py-3.5 flex items-center gap-3 sm:gap-5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+                className="w-full px-4 sm:px-5 py-3.5 flex items-center gap-3 sm:gap-5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors cursor-pointer group"
               >
                 {/* Day & Date */}
-                <div className="w-24 sm:w-28 shrink-0">
+                <div className="w-24 sm:w-28 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5">
                   <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     {dayName}
                   </div>
@@ -122,22 +127,25 @@ export const SevenDayForecast: React.FC<SevenDayForecastProps> = ({
                   </span>
                 </div>
 
-                <ChevronDown
-                  className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${
-                    isExpanded ? 'rotate-180' : ''
-                  }`}
-                />
+                <motion.span
+                  animate={{ rotate: isExpanded ? 180 : 0 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+                  className="inline-flex shrink-0"
+                >
+                  <ChevronDown className="w-4 h-4 text-slate-400" />
+                </motion.span>
               </button>
 
               <AnimatePresence initial={false}>
                 {isExpanded && (
                   <motion.div
-                    initial={{ opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                    className="px-4 sm:px-5 pb-4 pt-2 bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-100 dark:border-slate-800/70 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                    className="overflow-hidden"
                   >
+                    <div className="px-4 sm:px-5 pb-4 pt-2 bg-slate-50/70 dark:bg-slate-950/40 border-t border-slate-100 dark:border-slate-800/70 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
                     <div>
                       <span className="text-slate-400 dark:text-slate-500 block">Feels Like</span>
                       <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200 font-medium mt-0.5 block">
@@ -163,10 +171,11 @@ export const SevenDayForecast: React.FC<SevenDayForecastProps> = ({
                         {formatHourLabel(day.sunrise)}–{formatHourLabel(day.sunset)} · {formatDaylightDuration(day.daylightDuration)} · UV {day.uvIndexMax.toFixed(1)} ({uvInfo.label})
                       </span>
                     </div>
+                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>
-            </div>
+            </motion.div>
           );
         })}
       </div>

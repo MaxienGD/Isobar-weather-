@@ -5,7 +5,9 @@ import {
   Moon,
   MoreVertical,
   RefreshCw,
+  Snowflake,
   Sun,
+  TreePine,
 } from 'lucide-react';
 import { AtmosphereGrid } from './components/AtmosphereGrid';
 import { BottomNav, BottomNavSection } from './components/BottomNav';
@@ -13,56 +15,48 @@ import { ChronosClockHero } from './components/ChronosClockHero';
 import { CitySearchBar } from './components/CitySearchBar';
 import { FlexBriefingPanel } from './components/FlexBriefingPanel';
 import { HourlyChart } from './components/HourlyChart';
-import { SavedLocationsRail } from './components/SavedLocationsRail';
 import { SevenDayForecast } from './components/SevenDayForecast';
+import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { WeatherCharacterStage } from './components/WeatherCharacterStage';
 import {
   DEFAULT_SAVED_LOCATIONS,
-  fetchStationSummaries,
   fetchWeatherBundle,
   reverseGeocode,
 } from './services/weatherApi';
 import {
-  AgendaItem,
   ClockStyle,
   IconStyle,
   PalettePreset,
   SavedLocation,
-  StationSummary,
   ThemeMode,
   UnitSystem,
   WeatherBundle,
 } from './types/weather';
 import { PALETTE_OPTIONS, resolvePaletteTokens } from './utils/palettes';
-import { describeWeatherCode } from './utils/weatherCodes';
+import { describeWeatherCode, formatTemp } from './utils/weatherCodes';
 
 const STORAGE_KEYS = {
-  locations: 'isobar.savedLocations.v1',
-  activeId: 'isobar.activeLocationId.v1',
+  activeLocation: 'isobar.activeLocation.v1',
   unit: 'isobar.unitSystem.v1',
   theme: 'isobar.themeMode.v1',
   clockStyle: 'isobar.clockStyle.v1',
   iconStyle: 'isobar.iconStyle.v1',
-  palette: 'isobar.palette.v1',
-  agenda: 'isobar.agenda.v1',
+  palette: 'isobar.palette.v2',
 };
 
-const DEFAULT_AGENDA: AgendaItem[] = [
-  { id: '1', text: 'Check morning forecast & UV window', time: '08:30', done: false },
-  { id: '2', text: 'Evening walk before sunset', time: '17:00', done: false },
-];
-
-function loadInitialLocations(): SavedLocation[] {
+function loadInitialActiveLocation(): SavedLocation {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.locations);
+    const raw = localStorage.getItem(STORAGE_KEYS.activeLocation);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (parsed && typeof parsed.id === 'string' && typeof parsed.latitude === 'number') {
+        return parsed as SavedLocation;
+      }
     }
   } catch {
-    // Fallback to defaults
+    // Fallback to default city
   }
-  return DEFAULT_SAVED_LOCATIONS;
+  return DEFAULT_SAVED_LOCATIONS[0];
 }
 
 function loadInitialTheme(): ThemeMode {
@@ -112,6 +106,7 @@ function loadInitialPalette(): PalettePreset {
   try {
     const saved = localStorage.getItem(STORAGE_KEYS.palette);
     if (
+      saved === 'yuletide' ||
       saved === 'auto' ||
       saved === 'ocean' ||
       saved === 'sage' ||
@@ -123,45 +118,19 @@ function loadInitialPalette(): PalettePreset {
   } catch {
     // ignore
   }
-  return 'auto';
-}
-
-function loadInitialAgenda(): AgendaItem[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.agenda);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // ignore
-  }
-  return DEFAULT_AGENDA;
+  return 'yuletide';
 }
 
 export default function App() {
-  const [savedLocations, setSavedLocations] = useState<SavedLocation[]>(loadInitialLocations);
-  const [activeLocation, setActiveLocation] = useState<SavedLocation>(() => {
-    const initial = loadInitialLocations();
-    try {
-      const savedActiveId = localStorage.getItem(STORAGE_KEYS.activeId);
-      const found = initial.find((l) => l.id === savedActiveId);
-      if (found) return found;
-    } catch {
-      // ignore
-    }
-    return initial[0];
-  });
+  const [activeLocation, setActiveLocation] = useState<SavedLocation>(loadInitialActiveLocation);
 
   const [unit, setUnit] = useState<UnitSystem>(loadInitialUnit);
   const [theme, setTheme] = useState<ThemeMode>(loadInitialTheme);
   const [clockStyle, setClockStyle] = useState<ClockStyle>(loadInitialClockStyle);
   const [iconStyle, setIconStyle] = useState<IconStyle>(loadInitialIconStyle);
   const [palette, setPalette] = useState<PalettePreset>(loadInitialPalette);
-  const [agenda, setAgenda] = useState<AgendaItem[]>(loadInitialAgenda);
 
   const [bundle, setBundle] = useState<WeatherBundle | null>(null);
-  const [summaries, setSummaries] = useState<Record<string, StationSummary>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [isLocating, setIsLocating] = useState<boolean>(false);
@@ -194,16 +163,12 @@ export default function App() {
   useEffect(() => {
     const handleScroll = () => {
       if (Date.now() < scrollSpyLockUntilRef.current) return;
-      const stationsEl = document.getElementById('stations');
+      const atmosphereEl = document.getElementById('atmosphere');
       const hourlyEl = document.getElementById('hourly');
-      const threshold = window.innerHeight * 0.42;
+      const threshold = window.innerHeight * 0.45;
 
-      if (
-        stationsEl &&
-        stationsEl.offsetTop > 300 &&
-        stationsEl.getBoundingClientRect().top <= threshold
-      ) {
-        setActiveBottomSection('stations');
+      if (atmosphereEl && atmosphereEl.getBoundingClientRect().top <= threshold) {
+        setActiveBottomSection('atmosphere');
       } else if (hourlyEl && hourlyEl.getBoundingClientRect().top <= threshold) {
         setActiveBottomSection('forecast');
       } else {
@@ -263,23 +228,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.agenda, JSON.stringify(agenda));
-    } catch {
-      // ignore
-    }
-  }, [agenda]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.locations, JSON.stringify(savedLocations));
-    } catch {
-      // ignore
-    }
-  }, [savedLocations]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.activeId, activeLocation.id);
+      localStorage.setItem(STORAGE_KEYS.activeLocation, JSON.stringify(activeLocation));
     } catch {
       // ignore
     }
@@ -298,23 +247,6 @@ export default function App() {
       try {
         const data = await fetchWeatherBundle(target, controller.signal);
         setBundle(data);
-        setSummaries((prev) => ({
-          ...prev,
-          [target.id]: {
-            locationId: target.id,
-            temperature: data.current.temperature,
-            apparentTemperature: data.current.apparentTemperature,
-            humidity: data.current.humidity,
-            windSpeed: data.current.windSpeed,
-            tempMax: data.daily[0]?.temperatureMax,
-            tempMin: data.daily[0]?.temperatureMin,
-            weatherCode: data.current.weatherCode,
-            isDay: data.current.isDay,
-            time: data.current.time,
-            timezone: data.timezone,
-            utcOffsetSeconds: data.utcOffsetSeconds,
-          },
-        }));
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
           setError((err as Error).message || 'Unable to load weather observation.');
@@ -332,55 +264,6 @@ export default function App() {
     loadActiveWeather(activeLocation);
   }, [activeLocation, loadActiveWeather]);
 
-  useEffect(() => {
-    if (savedLocations.length === 0) return;
-    const controller = new AbortController();
-    fetchStationSummaries(savedLocations, controller.signal)
-      .then((map) => {
-        setSummaries((prev) => ({ ...prev, ...map }));
-      })
-      .catch(() => {
-        // Non-fatal
-      });
-    return () => controller.abort();
-  }, [savedLocations]);
-
-  const isCurrentSaved = savedLocations.some((l) => l.id === activeLocation.id);
-
-  const toggleSaveActive = () => {
-    if (isCurrentSaved) {
-      if (savedLocations.length <= 1) return;
-      setSavedLocations((prev) => prev.filter((l) => l.id !== activeLocation.id));
-    } else {
-      setSavedLocations((prev) => [activeLocation, ...prev]);
-    }
-  };
-
-  const handleRemoveSaved = (id: string) => {
-    setSavedLocations((prev) => {
-      const next = prev.filter((l) => l.id !== id);
-      if (id === activeLocation.id && next.length > 0) {
-        setActiveLocation(next[0]);
-      }
-      return next;
-    });
-  };
-
-  const handleMoveSavedToTop = (id: string) => {
-    setSavedLocations((prev) => {
-      const target = prev.find((l) => l.id === id);
-      if (!target) return prev;
-      return [target, ...prev.filter((l) => l.id !== id)];
-    });
-  };
-
-  const handleFocusSearch = () => {
-    searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    window.setTimeout(() => {
-      searchInputRef.current?.focus();
-    }, 180);
-  };
-
   const handleSelectBottomSection = (section: BottomNavSection) => {
     setActiveBottomSection(section);
     scrollSpyLockUntilRef.current = Date.now() + 700;
@@ -389,8 +272,8 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (section === 'forecast') {
       document.getElementById('hourly')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (section === 'stations') {
-      document.getElementById('stations')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (section === 'atmosphere') {
+      document.getElementById('atmosphere')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -406,9 +289,6 @@ export default function App() {
         try {
           const loc = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
           setActiveLocation(loc);
-          setSavedLocations((prev) =>
-            prev.some((item) => item.id === loc.id) ? prev : [loc, ...prev]
-          );
         } catch {
           setGeoNotice('Unable to resolve coordinates for your location.');
         } finally {
@@ -427,21 +307,6 @@ export default function App() {
     );
   };
 
-  const handleAddAgenda = (text: string, time?: string) => {
-    setAgenda((prev) => [
-      ...prev,
-      { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text, time, done: false },
-    ]);
-  };
-
-  const handleToggleAgenda = (id: string) => {
-    setAgenda((prev) => prev.map((item) => (item.id === id ? { ...item, done: !item.done } : item)));
-  };
-
-  const handleRemoveAgenda = (id: string) => {
-    setAgenda((prev) => prev.filter((item) => item.id !== id));
-  };
-
   const conditionInfo = bundle
     ? describeWeatherCode(bundle.current.weatherCode, bundle.current.isDay)
     : null;
@@ -458,15 +323,23 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 relative">
+      <SnowfallOverlay />
+
       {/* Top Bar Contract: Zone 1 (Wordmark) — Zone 2 (4 single-line links) — Zone 3 (1 primary CTA) */}
       <header className="sticky top-0 z-30 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-rose-500/45 via-emerald-500/45 to-amber-400/45"
+        />
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-8">
           <a
             href="#current"
-            className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
           >
-            Isobar
+            <TreePine className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+            <span>Isobar</span>
+            <Snowflake className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0" aria-hidden="true" />
           </a>
 
           <nav
@@ -500,16 +373,19 @@ export default function App() {
           </nav>
 
           <div className="flex items-center shrink-0">
-            <button
+            <motion.button
               type="button"
               onClick={handleUseMyLocation}
               disabled={isLocating}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 24 }}
               className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg text-white dark:text-slate-950 transition-opacity whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 hover:opacity-90"
               style={{ backgroundColor: accentHex }}
             >
               <LocateFixed className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`} />
               <span>{isLocating ? 'Locating...' : 'Use My Location'}</span>
-            </button>
+            </motion.button>
           </div>
         </div>
       </header>
@@ -549,7 +425,7 @@ export default function App() {
                 exit={{ opacity: 0, y: -6, scale: 0.96 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 30 }}
                 style={{ transformOrigin: 'top left' }}
-                className="absolute left-0 mt-2 w-[310px] sm:w-[340px] z-40 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl p-4 space-y-4"
+                className="absolute left-0 mt-2 w-[320px] sm:w-[356px] z-40 rounded-xl border border-white/60 dark:border-slate-700/70 ring-1 ring-slate-900/10 dark:ring-white/10 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md backdrop-saturate-150 shadow-xl p-4 space-y-4"
               >
                 {/* Dynamic Material Palette Selector */}
                 <div className="space-y-1.5">
@@ -729,124 +605,91 @@ export default function App() {
           </div>
         )}
 
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
-          {/* Left Rail on Desktop / Below on Mobile: World Clocks & Saved Stations */}
-          <div className="w-full lg:w-72 xl:w-80 shrink-0 order-2 lg:order-1">
-            <SavedLocationsRail
-              locations={savedLocations}
-              activeLocationId={activeLocation.id}
-              summaries={summaries}
-              unit={unit}
-              iconStyle={iconStyle}
-              accentHex={accentHex}
-              softTintBg={softTintBg}
-              onSelect={(loc) => {
-                setGeoNotice(null);
-                setActiveLocation(loc);
-              }}
-              onRemove={handleRemoveSaved}
-              onMoveToTop={handleMoveSavedToTop}
-              onAddStationClick={handleFocusSearch}
-            />
-          </div>
-
-          {/* Main Flex Viewport: Promenade -> Clock Hero -> Briefing & Agenda -> Hourly -> 7-Day -> Atmosphere */}
-          <div className="flex-1 min-w-0 w-full space-y-8 order-1 lg:order-2">
-            {error ? (
-              <div className="p-8 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 text-center space-y-3">
-                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                  Weather Observation Unavailable
-                </h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                  {error}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => loadActiveWeather(activeLocation)}
-                  className="px-4 py-2 text-xs font-medium rounded-lg text-white dark:text-slate-950 hover:opacity-90 transition-opacity cursor-pointer"
-                  style={{ backgroundColor: accentHex }}
-                >
-                  Retry Observation
-                </button>
-              </div>
-            ) : isLoading || !bundle || !conditionInfo ? (
-              <div className="space-y-8 animate-pulse">
-                <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6">
-                  <div className="flex justify-between items-start">
-                    <div className="space-y-2">
-                      <div className="h-7 w-48 rounded bg-slate-200 dark:bg-slate-800" />
-                      <div className="h-4 w-64 rounded bg-slate-100 dark:bg-slate-800/70" />
-                    </div>
-                    <div className="h-9 w-28 rounded-lg bg-slate-100 dark:bg-slate-800" />
+        {/* Main Viewport: Promenade -> Clock Hero -> 24h Briefing -> Hourly -> 7-Day -> Atmosphere */}
+        <div className="w-full space-y-8">
+          {error ? (
+            <div className="p-8 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 text-center space-y-3">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                Weather Observation Unavailable
+              </h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                {error}
+              </p>
+              <button
+                type="button"
+                onClick={() => loadActiveWeather(activeLocation)}
+                className="px-4 py-2 text-xs font-medium rounded-lg text-white dark:text-slate-950 hover:opacity-90 transition-opacity cursor-pointer"
+                style={{ backgroundColor: accentHex }}
+              >
+                Retry Observation
+              </button>
+            </div>
+          ) : isLoading || !bundle || !conditionInfo ? (
+            <div className="space-y-8 animate-pulse">
+              <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6">
+                <div className="flex justify-between items-start">
+                  <div className="space-y-2">
+                    <div className="h-7 w-48 rounded bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-4 w-64 rounded bg-slate-100 dark:bg-slate-800/70" />
                   </div>
-                  <div className="h-20 w-56 rounded bg-slate-200 dark:bg-slate-800" />
-                  <div className="grid grid-cols-4 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                    <div className="h-10 rounded bg-slate-100 dark:bg-slate-800" />
-                    <div className="h-10 rounded bg-slate-100 dark:bg-slate-800" />
-                    <div className="h-10 rounded bg-slate-100 dark:bg-slate-800" />
-                    <div className="h-10 rounded bg-slate-100 dark:bg-slate-800" />
-                  </div>
+                  <div className="h-9 w-28 rounded-lg bg-slate-100 dark:bg-slate-800" />
                 </div>
-                <div className="h-64 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800" />
+                <div className="h-20 w-56 rounded bg-slate-200 dark:bg-slate-800" />
+                <div className="grid grid-cols-4 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                  <div className="h-10 rounded bg-slate-100 dark:bg-slate-800" />
+                  <div className="h-10 rounded bg-slate-100 dark:bg-slate-800" />
+                  <div className="h-10 rounded bg-slate-100 dark:bg-slate-800" />
+                  <div className="h-10 rounded bg-slate-100 dark:bg-slate-800" />
+                </div>
               </div>
-            ) : (
-              <>
-                <WeatherCharacterStage
-                  weatherCode={bundle.current.weatherCode}
-                  isDay={bundle.current.isDay}
-                  temperatureC={bundle.current.temperature}
-                  windSpeedKmh={bundle.current.windSpeed}
-                  locationName={activeLocation.name}
-                  unit={unit}
-                />
+              <div className="h-64 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800" />
+            </div>
+          ) : (
+            <>
+              <WeatherCharacterStage
+                weatherCode={bundle.current.weatherCode}
+                isDay={bundle.current.isDay}
+                temperatureC={bundle.current.temperature}
+                windSpeedKmh={bundle.current.windSpeed}
+                locationName={activeLocation.name}
+                unit={unit}
+              />
 
-                <ChronosClockHero
-                  location={activeLocation}
-                  bundle={bundle}
-                  unit={unit}
-                  clockStyle={clockStyle}
-                  iconStyle={iconStyle}
-                  accentHex={accentHex}
-                  softTintBg={softTintBg}
-                  isSaved={isCurrentSaved}
-                  canUnsave={savedLocations.length > 1}
-                  onToggleSave={toggleSaveActive}
-                  onChangeClockStyle={setClockStyle}
-                />
+              <ChronosClockHero
+                location={activeLocation}
+                bundle={bundle}
+                unit={unit}
+                clockStyle={clockStyle}
+                iconStyle={iconStyle}
+                accentHex={accentHex}
+                softTintBg={softTintBg}
+                onChangeClockStyle={setClockStyle}
+              />
 
-                <FlexBriefingPanel
-                  bundle={bundle}
-                  unit={unit}
-                  accentHex={accentHex}
-                  agenda={agenda}
-                  onAddAgenda={handleAddAgenda}
-                  onToggleAgenda={handleToggleAgenda}
-                  onRemoveAgenda={handleRemoveAgenda}
-                />
+              <FlexBriefingPanel bundle={bundle} unit={unit} />
 
-                <HourlyChart
-                  hourly={bundle.hourly}
-                  unit={unit}
-                  iconStyle={iconStyle}
-                  accentHex={accentHex}
-                />
+              <HourlyChart
+                hourly={bundle.hourly}
+                unit={unit}
+                iconStyle={iconStyle}
+                accentHex={accentHex}
+              />
 
-                <SevenDayForecast
-                  daily={bundle.daily}
-                  unit={unit}
-                  iconStyle={iconStyle}
-                  rangeFromHex={rangeFromHex}
-                  rangeToHex={rangeToHex}
-                />
+              <SevenDayForecast
+                daily={bundle.daily}
+                unit={unit}
+                iconStyle={iconStyle}
+                rangeFromHex={rangeFromHex}
+                rangeToHex={rangeToHex}
+              />
 
-                <AtmosphereGrid bundle={bundle} unit={unit} />
-              </>
-            )}
-          </div>
+              <AtmosphereGrid bundle={bundle} unit={unit} />
+            </>
+          )}
         </div>
       </main>
 
-      <footer className="border-t border-slate-200 dark:border-slate-800 mt-12 pb-20 sm:pb-24">
+      <footer className="border-t border-slate-200 dark:border-slate-800 mt-12 pb-24 sm:pb-28">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
           <span>Isobar Weather Observatory</span>
           <span>Live meteorological & air quality data via Open-Meteo</span>
@@ -855,7 +698,8 @@ export default function App() {
 
       <BottomNav
         activeSection={activeBottomSection}
-        stationCount={savedLocations.length}
+        currentTempLabel={bundle ? formatTemp(bundle.current.temperature, unit) : undefined}
+        isDay={bundle?.current.isDay ?? true}
         accentHex={accentHex}
         softTintBg={softTintBg}
         onSelect={handleSelectBottomSection}

@@ -6,7 +6,7 @@ export type ClockStyle = 'digital' | 'analog';
 
 export type IconStyle = 'duotone' | 'monoline';
 
-export type PalettePreset = 'auto' | 'ocean' | 'sage' | 'amber' | 'indigo';
+export type PalettePreset = 'yuletide' | 'auto' | 'ocean' | 'sage' | 'amber' | 'indigo';
 
 export type AtmosphereTone = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow' | 'fog';
 

@@ -20,14 +20,32 @@ export interface PaletteTokens {
 }
 
 export const PALETTE_OPTIONS: { id: PalettePreset; label: string; swatch: string }[] = [
+  { id: 'yuletide', label: 'Holiday', swatch: '#be123c' },
   { id: 'auto', label: 'Dynamic', swatch: '#0284c7' },
-  { id: 'ocean', label: 'Ocean', swatch: '#0284c7' },
-  { id: 'sage', label: 'Sage', swatch: '#059669' },
-  { id: 'amber', label: 'Solar', swatch: '#d97706' },
-  { id: 'indigo', label: 'Dusk', swatch: '#4f46e5' },
+  { id: 'sage', label: 'Pine', swatch: '#15803d' },
+  { id: 'amber', label: 'Gold', swatch: '#d97706' },
+  { id: 'indigo', label: 'Silent', swatch: '#4f46e5' },
 ];
 
 const PRESET_MAP: Record<Exclude<PalettePreset, 'auto'>, PaletteTokens> = {
+  yuletide: {
+    id: 'yuletide',
+    label: 'Holiday',
+    swatchLight: '#be123c',
+    swatchDark: '#fb7185',
+    accentHexLight: '#be123c',
+    accentHexDark: '#fb7185',
+    accentTextLight: '#9f1239',
+    accentTextDark: '#fda4af',
+    softBgLight: 'rgba(190, 18, 60, 0.08)',
+    softBgDark: 'rgba(244, 63, 94, 0.14)',
+    borderLight: 'rgba(190, 18, 60, 0.35)',
+    borderDark: 'rgba(251, 113, 133, 0.35)',
+    rangeFromLight: '#15803d',
+    rangeToLight: '#be123c',
+    rangeFromDark: '#34d399',
+    rangeToDark: '#fb7185',
+  },
   ocean: {
     id: 'ocean',
     label: 'Ocean',
@@ -48,25 +66,25 @@ const PRESET_MAP: Record<Exclude<PalettePreset, 'auto'>, PaletteTokens> = {
   },
   sage: {
     id: 'sage',
-    label: 'Sage',
-    swatchLight: '#059669',
+    label: 'Pine',
+    swatchLight: '#15803d',
     swatchDark: '#34d399',
-    accentHexLight: '#059669',
+    accentHexLight: '#15803d',
     accentHexDark: '#34d399',
-    accentTextLight: '#047857',
+    accentTextLight: '#166534',
     accentTextDark: '#34d399',
-    softBgLight: 'rgba(5, 150, 105, 0.08)',
+    softBgLight: 'rgba(21, 128, 61, 0.08)',
     softBgDark: 'rgba(52, 211, 153, 0.12)',
-    borderLight: 'rgba(5, 150, 105, 0.35)',
+    borderLight: 'rgba(21, 128, 61, 0.35)',
     borderDark: 'rgba(52, 211, 153, 0.35)',
-    rangeFromLight: '#059669',
+    rangeFromLight: '#15803d',
     rangeToLight: '#d97706',
     rangeFromDark: '#34d399',
     rangeToDark: '#fbbf24',
   },
   amber: {
     id: 'amber',
-    label: 'Solar',
+    label: 'Gold',
     swatchLight: '#d97706',
     swatchDark: '#fbbf24',
     accentHexLight: '#d97706',
@@ -77,14 +95,14 @@ const PRESET_MAP: Record<Exclude<PalettePreset, 'auto'>, PaletteTokens> = {
     softBgDark: 'rgba(251, 191, 36, 0.12)',
     borderLight: 'rgba(217, 119, 6, 0.35)',
     borderDark: 'rgba(251, 191, 36, 0.35)',
-    rangeFromLight: '#0284c7',
+    rangeFromLight: '#15803d',
     rangeToLight: '#d97706',
-    rangeFromDark: '#38bdf8',
+    rangeFromDark: '#34d399',
     rangeToDark: '#fbbf24',
   },
   indigo: {
     id: 'indigo',
-    label: 'Dusk',
+    label: 'Silent',
     swatchLight: '#4f46e5',
     swatchDark: '#818cf8',
     accentHexLight: '#4f46e5',
@@ -96,9 +114,9 @@ const PRESET_MAP: Record<Exclude<PalettePreset, 'auto'>, PaletteTokens> = {
     borderLight: 'rgba(79, 70, 229, 0.35)',
     borderDark: 'rgba(129, 140, 248, 0.35)',
     rangeFromLight: '#4f46e5',
-    rangeToLight: '#f59e0b',
+    rangeToLight: '#be123c',
     rangeFromDark: '#818cf8',
-    rangeToDark: '#fbbf24',
+    rangeToDark: '#fb7185',
   },
 };
 
@@ -113,5 +131,5 @@ export function resolvePaletteTokens(
   if (!isDay || tone === 'storm') return PRESET_MAP.indigo;
   if (tone === 'clear') return PRESET_MAP.amber;
   if (tone === 'fog') return PRESET_MAP.sage;
-  return PRESET_MAP.ocean;
+  return PRESET_MAP.yuletide;
 }

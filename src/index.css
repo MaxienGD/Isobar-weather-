@@ -27,6 +27,23 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes christmas-snowfall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+  }
+  50% {
+    transform: translate3d(16px, 50vh, 0);
+  }
+  100% {
+    transform: translate3d(-12px, 110vh, 0);
+  }
+}
+
+.animate-christmas-snow {
+  animation: christmas-snowfall linear infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

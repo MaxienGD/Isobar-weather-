@@ -39,7 +39,7 @@ export const AtmosphereGrid: React.FC<AtmosphereGridProps> = ({ bundle, unit }) 
   const visibility = formatVisibility(currentHour?.visibility ?? 10000, unit);
 
   return (
-    <section id="atmosphere" className="border-t border-slate-200 dark:border-slate-800 pt-7">
+    <section id="atmosphere" className="border-t border-slate-200 dark:border-slate-800 pt-7 scroll-mt-20">
       <div className="mb-5">
         <h2 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
           Atmosphere & Air Quality
@@ -52,8 +52,10 @@ export const AtmosphereGrid: React.FC<AtmosphereGridProps> = ({ bundle, unit }) 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {/* Wind Vector Compass */}
         <motion.div
-          whileHover={{ y: -2 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3, scale: 1.01 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 26, delay: 0.02 }}
           className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between"
         >
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-3">
@@ -69,8 +71,10 @@ export const AtmosphereGrid: React.FC<AtmosphereGridProps> = ({ bundle, unit }) 
 
         {/* Air Quality Index */}
         <motion.div
-          whileHover={{ y: -2 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3, scale: 1.01 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 26, delay: 0.06 }}
           className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between"
         >
           <div>
@@ -115,8 +119,10 @@ export const AtmosphereGrid: React.FC<AtmosphereGridProps> = ({ bundle, unit }) 
 
         {/* Solar Cycle */}
         <motion.div
-          whileHover={{ y: -2 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3, scale: 1.01 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 26, delay: 0.1 }}
           className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between"
         >
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
@@ -136,8 +142,10 @@ export const AtmosphereGrid: React.FC<AtmosphereGridProps> = ({ bundle, unit }) 
 
         {/* Barometric Pressure */}
         <motion.div
-          whileHover={{ y: -2 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3, scale: 1.01 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 26, delay: 0.14 }}
           className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between"
         >
           <div>
@@ -168,8 +176,10 @@ export const AtmosphereGrid: React.FC<AtmosphereGridProps> = ({ bundle, unit }) 
 
         {/* Humidity & Dew Point */}
         <motion.div
-          whileHover={{ y: -2 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3, scale: 1.01 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 26, delay: 0.18 }}
           className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between"
         >
           <div>
@@ -211,8 +221,10 @@ export const AtmosphereGrid: React.FC<AtmosphereGridProps> = ({ bundle, unit }) 
 
         {/* UV Index */}
         <motion.div
-          whileHover={{ y: -2 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3, scale: 1.01 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 26, delay: 0.22 }}
           className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between"
         >
           <div>

@@ -76,13 +76,14 @@ export const WeatherCharacterStage: React.FC<WeatherCharacterStageProps> = ({
 
     let width = container.clientWidth;
     let height = container.clientHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let isVisible = true;
 
     const resize = () => {
       if (!container || !canvas) return;
       width = container.clientWidth;
       height = container.clientHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
     };
@@ -92,14 +93,14 @@ export const WeatherCharacterStage: React.FC<WeatherCharacterStageProps> = ({
     ro.observe(container);
 
     // Particle pools centered around the character's overhead cloud zone
-    const drops: Drop[] = Array.from({ length: 54 }, () => ({
+    const drops: Drop[] = Array.from({ length: 48 }, () => ({
       x: (Math.random() - 0.5) * 140,
       y: Math.random() * 190,
       len: 10 + Math.random() * 9,
       speed: 5.5 + Math.random() * 3.5,
     }));
 
-    const flakes: Flake[] = Array.from({ length: 42 }, () => ({
+    const flakes: Flake[] = Array.from({ length: 38 }, () => ({
       x: (Math.random() - 0.5) * 150,
       y: Math.random() * 190,
       r: 1.8 + Math.random() * 2.4,
@@ -111,6 +112,10 @@ export const WeatherCharacterStage: React.FC<WeatherCharacterStageProps> = ({
     let lastTime = performance.now();
 
     const drawHockneyScene = (now: number) => {
+      if (!isVisible) {
+        rafId = 0;
+        return;
+      }
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       const st = walkStateRef.current;
@@ -303,23 +308,67 @@ export const WeatherCharacterStage: React.FC<WeatherCharacterStageProps> = ({
         { x: 0.89, r: 27, c: 3 },
         { x: 0.96, r: 32, c: 1 },
       ];
-      bushPositions.forEach((b) => {
+      bushPositions.forEach((b, bIdx) => {
         ctx.beginPath();
         ctx.arc(width * b.x, horizonY - b.r * 0.25, b.r, Math.PI, 0);
         ctx.fillStyle = foliageColors[b.c % foliageColors.length];
         ctx.fill();
+
+        // Warm twinkling Christmas fairy lights along hillside foliage
+        const lightColors = ['#F87171', '#FBBF24', '#34D399'];
+        for (let l = -1; l <= 1; l++) {
+          const lx = width * b.x + l * (b.r * 0.42);
+          const ly = horizonY - b.r * 0.45 + Math.abs(l) * 4;
+          const twinkle = 0.55 + 0.45 * Math.sin(clockSec * 3.2 + bIdx * 1.3 + l);
+          ctx.fillStyle = lightColors[(bIdx + l + 3) % lightColors.length];
+          ctx.globalAlpha = twinkle;
+          ctx.beginPath();
+          ctx.arc(lx, ly, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
       });
 
-      // Signature slender cypress spires with wind sway
-      [0.44, 0.76].forEach((cxRatio) => {
-        const cx = width * cxRatio;
+      // Signature slender cypress spire (left) + decorated Christmas pine (right)
+      const leftCx = width * 0.44;
+      ctx.beginPath();
+      ctx.moveTo(leftCx - 5, horizonY);
+      ctx.quadraticCurveTo(leftCx + windSway * 0.6, horizonY - 46, leftCx + 5, horizonY);
+      ctx.closePath();
+      ctx.fillStyle = isNight ? '#0B2318' : '#0F4D28';
+      ctx.fill();
+
+      // Decorated Poolside Christmas Tree on the right
+      const treeX = width * 0.77;
+      const treeTopY = horizonY - 56;
+      const treeSway = windSway * 0.35;
+      ctx.fillStyle = isNight ? '#0D3322' : '#14532D';
+      ctx.beginPath();
+      ctx.moveTo(treeX + treeSway, treeTopY);
+      ctx.lineTo(treeX - 15, horizonY);
+      ctx.lineTo(treeX + 15, horizonY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Golden star topper & twinkling tree ornaments
+      ctx.fillStyle = '#FBBF24';
+      ctx.beginPath();
+      ctx.arc(treeX + treeSway, treeTopY - 2, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      [
+        { dx: -4, dy: 18, c: '#EF4444' },
+        { dx: 5, dy: 24, c: '#FDE047' },
+        { dx: -6, dy: 34, c: '#38BDF8' },
+        { dx: 6, dy: 40, c: '#EF4444' },
+        { dx: 0, dy: 46, c: '#FDE047' },
+      ].forEach((orn, idx) => {
+        ctx.fillStyle = orn.c;
+        ctx.globalAlpha = 0.7 + 0.3 * Math.sin(clockSec * 4 + idx);
         ctx.beginPath();
-        ctx.moveTo(cx - 5, horizonY);
-        ctx.quadraticCurveTo(cx + windSway * 0.6, horizonY - 46, cx + 5, horizonY);
-        ctx.closePath();
-        ctx.fillStyle = isNight ? '#0B2318' : '#0F4D28';
+        ctx.arc(treeX + orn.dx + treeSway * 0.4, treeTopY + orn.dy, 2, 0, Math.PI * 2);
         ctx.fill();
       });
+      ctx.globalAlpha = 1;
 
       // Optional snow dusting on hillside if snowy
       if (effectiveScene === 'snow') {
@@ -414,6 +463,44 @@ export const WeatherCharacterStage: React.FC<WeatherCharacterStageProps> = ({
           else ctx.lineTo(x, py);
         }
         ctx.stroke();
+      }
+
+      // Small environmental details: sun glints on water, rain splash rings, night fireflies
+      if (effectiveScene === 'sunny') {
+        for (let g = 0; g < 6; g++) {
+          const gx = ((width * (0.14 + g * 0.15) + Math.sin(clockSec * 0.7 + g) * 14) % width);
+          const gy = waterTop + 10 + (g % 2) * 18;
+          const glintAlpha = Math.max(0, Math.sin(clockSec * 3.1 + g * 1.7)) * 0.85;
+          if (glintAlpha > 0.12 && gy < height - 4) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${glintAlpha})`;
+            ctx.beginPath();
+            ctx.arc(gx, gy, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else if (effectiveScene === 'rain' || effectiveScene === 'storm') {
+        for (let r = 0; r < 5; r++) {
+          const phase = (clockSec * 1.8 + r * 0.23) % 1;
+          const rx = width * (0.12 + r * 0.19);
+          const ry = waterTop + 10 + (r % 2) * 18;
+          if (ry < height - 6) {
+            ctx.strokeStyle = `rgba(224, 242, 254, ${(1 - phase) * 0.55})`;
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.ellipse(rx, ry, 4 + phase * 11, 1.6 + phase * 3.2, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      } else if (isNight) {
+        for (let f = 0; f < 6; f++) {
+          const fx = width * (0.1 + f * 0.16) + Math.sin(clockSec * 1.1 + f * 2) * 12;
+          const fy = horizonY - 12 - (f % 3) * 14 + Math.cos(clockSec * 1.6 + f) * 5;
+          const glow = 0.25 + 0.65 * Math.abs(Math.sin(clockSec * 2.2 + f * 1.4));
+          ctx.fillStyle = `rgba(253, 224, 71, ${glow})`;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 1.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       // Fog mist bands across hillside if foggy
@@ -643,6 +730,21 @@ export const WeatherCharacterStage: React.FC<WeatherCharacterStageProps> = ({
       }
 
       // 7. DRAW THE WALKING CHARACTER (Samsung Weather Charm + Hockney Coral Blazer Outfit)
+      if (cheerTimer > 0) {
+        const burstProgress = 1 - cheerTimer / 0.85;
+        const burstRadius = 18 + burstProgress * 26;
+        const burstAlpha = Math.max(0, 1 - burstProgress);
+        for (let s = 0; s < 6; s++) {
+          const ang = -Math.PI + (s / 5) * Math.PI;
+          const sx = charX + Math.cos(ang) * burstRadius;
+          const sy = groundY - 62 - hopHeight + Math.sin(ang) * burstRadius * 0.65;
+          ctx.fillStyle = s % 2 === 0 ? `rgba(240, 113, 103, ${burstAlpha})` : `rgba(251, 191, 36, ${burstAlpha})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2.4 * (1 - burstProgress * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
       ctx.save();
       ctx.translate(charX, groundY - bob - hopHeight);
       ctx.scale(dir, 1);
@@ -716,16 +818,16 @@ export const WeatherCharacterStage: React.FC<WeatherCharacterStageProps> = ({
       ctx.closePath();
       ctx.fill();
 
-      // Cozy winter scarf when snowing
-      if (effectiveScene === 'snow') {
-        ctx.fillStyle = '#0284C7';
-        ctx.beginPath();
-        ctx.roundRect(-10, -55, 20, 8, 4);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.roundRect(-8, -50, 7, 15, 3);
-        ctx.fill();
-      }
+      // Cozy Christmas Evergreen & Gold Striped Scarf
+      ctx.fillStyle = '#15803D';
+      ctx.beginPath();
+      ctx.roundRect(-10.5, -55, 21, 7.5, 3.8);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-8.5, -50, 7, 16, 3);
+      ctx.fill();
+      ctx.fillStyle = '#FBBF24';
+      ctx.fillRect(-8.5, -40, 7, 2.5);
       ctx.restore();
 
       // Head (Samsung Weather expressive rounded proportions + Hockney tousled golden hair)
@@ -792,6 +894,28 @@ export const WeatherCharacterStage: React.FC<WeatherCharacterStageProps> = ({
       ctx.beginPath();
       ctx.arc(-2, -9, 6.5, Math.PI, Math.PI * 1.9);
       ctx.fill();
+
+      // Festive Santa Hat with bouncing fluffy pom-pom!
+      const pomBounce = Math.sin(walkPhase) * 1.8 - (cheerTimer > 0 ? 2.5 : 0);
+      ctx.fillStyle = '#DC2626';
+      ctx.beginPath();
+      ctx.moveTo(-12.5, -8.5);
+      ctx.quadraticCurveTo(-2, -26, 9.5, -18 + pomBounce * 0.4);
+      ctx.quadraticCurveTo(13, -14, 11.5, -8.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Fluffy white fur trim band
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.roundRect(-13.5, -11, 25.5, 5.2, 2.6);
+      ctx.fill();
+
+      // Santa hat pom-pom
+      ctx.beginPath();
+      ctx.arc(-11.5, -15.5 + pomBounce, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.restore();
 
       // Front Arm & Umbrella (if raining/storming)
@@ -828,16 +952,16 @@ export const WeatherCharacterStage: React.FC<WeatherCharacterStageProps> = ({
         ctx.arc(9.5, -1, 2.5, 0, Math.PI);
         ctx.stroke();
 
-        // Umbrella canopy (Hockney cerulean & coral accent stripe!)
+        // Festive Peppermint Candy-Cane Umbrella canopy!
         ctx.translate(12, -40);
-        ctx.fillStyle = '#0284C7';
+        ctx.fillStyle = '#DC2626';
         ctx.beginPath();
         ctx.arc(0, 6, 32, Math.PI, 0);
         ctx.closePath();
         ctx.fill();
 
-        // Center coral stripe on umbrella
-        ctx.fillStyle = '#F07167';
+        // Crisp white peppermint center & side stripes
+        ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
         ctx.moveTo(0, -26);
         ctx.quadraticCurveTo(-10, -10, -11, 6);
@@ -847,7 +971,7 @@ export const WeatherCharacterStage: React.FC<WeatherCharacterStageProps> = ({
         ctx.fill();
 
         // Scalloped bottom ribs
-        ctx.strokeStyle = '#0369A1';
+        ctx.strokeStyle = '#991B1B';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(-32, 6);
@@ -882,15 +1006,30 @@ export const WeatherCharacterStage: React.FC<WeatherCharacterStageProps> = ({
       ctx.restore(); // end character transform
       ctx.restore(); // end dpr scale
 
-      if (!reducedMotion) {
+      if (!reducedMotion && isVisible) {
         rafId = requestAnimationFrame(drawHockneyScene);
       }
     };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        isVisible = entry.isIntersecting;
+        if (isVisible && rafId === 0 && !reducedMotion) {
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(drawHockneyScene);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(container);
 
     rafId = requestAnimationFrame(drawHockneyScene);
 
     return () => {
       cancelAnimationFrame(rafId);
+      io.disconnect();
       ro.disconnect();
     };
   }, [effectiveScene, isFoggy]);
@@ -902,22 +1041,25 @@ export const WeatherCharacterStage: React.FC<WeatherCharacterStageProps> = ({
     >
       {/* Clean Header Strip */}
       <div className="px-5 sm:px-6 py-3 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+        <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 min-w-0">
           <Eye className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span className="font-semibold text-slate-900 dark:text-slate-100">
+          <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
             {locationName} Promenade
           </span>
           <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
             {sceneCaption}
           </span>
           {windSpeedKmh >= 28 && (
             <>
-              <span aria-hidden="true">·</span>
-              <span className="text-amber-600 dark:text-amber-400">Breezy</span>
+              <span aria-hidden="true" className="hidden sm:inline">·</span>
+              <span className="text-amber-600 dark:text-amber-400 hidden sm:inline">Breezy</span>
             </>
           )}
         </div>
+        <span className="text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap shrink-0 hidden sm:inline">
+          Tap walker
+        </span>
       </div>
 
       {/* Painterly Hockney x Samsung Weather Animated Canvas */}
